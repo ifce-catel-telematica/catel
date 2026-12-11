@@ -1,0 +1,223 @@
+generator client {
+  provider     = "prisma-client"
+  output       = "../generated/prisma"
+  moduleFormat = "esm"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// Enums baseados nos Diagramas de Estados
+enum StatusSolicitacao {
+  Recebida
+  EmAnalise
+  AnalisadoEEncaminhado
+  AcaoRealizadaPeloCA
+  Concluido
+}
+
+enum StatusPublicacao {
+  Rascunho
+  Publicado
+}
+
+enum SituacaoDivulgacao {
+  AguardandoAprovacao
+  Aprovada
+  Enviado
+  Falha
+}
+
+enum SituacaoSincronizacao {
+  PendenteDeSincronizacao
+  Sincronizado
+}
+
+// --- ENTIDADES ---
+
+model Usuario {
+  id        String   @id @default(uuid())
+  nome      String
+  email     String   @unique
+  senhaHash String
+  isAdmin   Boolean  @default(false)
+
+  aluno     Aluno?
+  admin     Administrador?
+  
+  @@map("usuarios")
+}
+
+model Aluno {
+  id        String @id @default(uuid())
+  matricula String @unique
+  usuarioId String @unique
+  usuario   Usuario @relation(fields: [usuarioId], references: [id])
+
+  preferencias PreferenciaFeed[]
+  solicitacoes Solicitacao[]
+  certificados  Certificado[]
+
+  @@map("alunos")
+}
+
+model Administrador {
+  id        String @id @default(uuid())
+  cargo     String
+  usuarioId String @unique
+  usuario   Usuario @relation(fields: [usuarioId], references: [id])
+  publicacoes Publicacao[]
+
+  @@map("administradores")
+}
+
+// Classe base para Sugestão e Demanda
+model Solicitacao {
+  id               String            @id @default(uuid())
+  protocolo        String            @unique
+  titulo           String
+  descricao        String
+  dataHoraRegistro DateTime          @default(now())
+  status           StatusSolicitacao @default(Recebida)
+  anonima          Boolean           @default(false)
+  
+  alunoId          String?
+  aluno            Aluno?            @relation(fields: [alunoId], references: [id])
+
+  historico        HistoricoStatus[]
+  
+  // Relacionamento 1:1 opcional para diferenciar os tipos
+  sugestao         Sugestao?
+  demanda          Demanda?
+
+  @@map("solicitacoes")
+}
+
+model Sugestao {
+  id            String      @id @default(uuid())
+  solicitacaoId String      @unique
+  solicitacao   Solicitacao @relation(fields: [solicitacaoId], references: [id])
+  categoriaInicial String
+
+  @@map("sugestoes")
+}
+
+model Demanda {
+  id            String      @id @default(uuid())
+  solicitacaoId String      @unique
+  solicitacao   Solicitacao @relation(fields: [solicitacaoId], references: [id])
+  tipo          String
+  anexos        String[]    // URLs ou paths
+
+  @@map("demandas")
+}
+
+model HistoricoStatus {
+  id             String            @id @default(uuid())
+  solicitacaoId  String
+  solicitacao    Solicitacao       @relation(fields: [solicitacaoId], references: [id])
+  statusAnterior StatusSolicitacao?
+  statusNovo     StatusSolicitacao
+  dataHora       DateTime          @default(now())
+  parecer        String?
+
+  @@map("historico_status")
+}
+
+model PreferenciaFeed {
+  id              String   @id @default(uuid())
+  alunoId         String   @unique   // <-- ADICIONE @unique
+  aluno           Aluno    @relation(fields: [alunoId], references: [id])
+  categorias      String[]
+  dataAtualizacao DateTime @default(now())
+
+  @@map("preferencias_feed")
+}
+
+model Categoria {
+  id        String   @id @default(uuid())
+  nome      String   @unique
+  publicacoes Publicacao[]
+  @@map("categorias")
+}
+
+model Publicacao {
+  id                String   @id @default(uuid())
+  titulo            String
+  texto             String
+  anexos            String[]
+  dataHoraCriacao   DateTime @default(now())
+  dataHoraPublicacao DateTime?
+  status            StatusPublicacao @default(Rascunho)
+  urgente           Boolean  @default(false)
+  
+  autorId           String
+  autor             Administrador @relation(fields: [autorId], references: [id])
+  
+  categoriaId       String?
+  categoria         Categoria? @relation(fields: [categoriaId], references: [id])
+  
+  divulgacoes       DivulgacaoRedeSocial[]
+
+  @@map("publicacoes")
+}
+
+model DivulgacaoRedeSocial {
+  id               String   @id @default(uuid())
+  redeSocial       String
+  legendaDivulgada String
+  situacao         SituacaoDivulgacao @default(AguardandoAprovacao)
+  
+  publicacaoId     String
+  publicacao       Publicacao @relation(fields: [publicacaoId], references: [id])
+
+  @@map("divulgacoes_rede_social")
+}
+
+model Evento {
+  id            String   @id @default(uuid())
+  titulo        String
+  tipo          String
+  dataHoraInicio DateTime
+  dataHoraFim   DateTime?
+  descricao     String
+  local         String
+  cargaHoraria  Int      @default(0) // Suposição razoável para viabilizar a emissão
+
+  certificados  Certificado[]
+  vinculo       VinculoSincronizacao?
+
+  @@map("eventos")
+}
+
+model Certificado {
+  id            String   @id @default(uuid())
+  codigoHash    String   @unique
+  nomeAluno     String
+  nomeEvento    String
+  cargaHoraria  Int
+  dataEmissao   DateTime @default(now())
+  assinaturaCA  String?
+  imagemQRCode  String
+
+  alunoId       String
+  aluno         Aluno    @relation(fields: [alunoId], references: [id])
+
+  eventoId      String
+  evento        Evento   @relation(fields: [eventoId], references: [id])
+
+  @@map("certificados")
+}
+
+model VinculoSincronizacao {
+  id                        String    @id @default(uuid())
+  idGoogleEvento            String?   // <-- ADICIONE
+  situacao                  String    @default("PendenteDeSincronizacao")
+  dataHoraUltimaSincronizacao DateTime?
+
+  eventoId                  String    @unique
+  evento                    Evento    @relation(fields: [eventoId], references: [id])
+
+  @@map("vinculos_sincronizacao")
+}

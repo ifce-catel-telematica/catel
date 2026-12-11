@@ -1,0 +1,31 @@
+# Dependências
+node_modules/
+.pnpm-store/
+
+# Build
+dist/
+build/
+.next/
+
+# Prisma (client gerado + banco local)
+packages/db/generated/
+*.db
+*.db-journal
+
+# Variáveis de ambiente
+.env
+.env.*
+!.env.example
+
+# Específico do autor (ambiente local, não versionado)
+flake.nix
+flake.lock
+
+# Editor
+.vscode/
+.idea/
+*.swp
+
+# SO
+.DS_Store
+Thumbs.db
