@@ -121,6 +121,25 @@ facilita testes, substituição de ORM e evolução independente do frontend.
 
 ---
 
+## 📸 Screenshots
+
+### Autenticação institucional
+![Tela de login](docs/screenshots/01-login.png)
+
+### Painel do Aluno
+![Dashboard do aluno com feed, sugestões e certificados](docs/screenshots/02-dashboard-aluno.png)
+
+### Painel do Administrador
+![Dashboard do admin com CMS e gestão de solicitações](docs/screenshots/03-dashboard-admin.png)
+
+### Validação pública de certificado (sem login)
+![Página pública de validação](docs/screenshots/04-validar-certificado.png)
+
+### QR code do certificado
+![Página pública de validação](docs/screenshots/05-certificado-qr.png)
+
+---
+
 ## Estrutura do Repositório
 
 ```
